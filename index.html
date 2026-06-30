@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>KFC – Registro de Personal</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --red:    #C8102E;
+      --red-dk: #8B0000;
+      --red-lt: #E8213F;
+      --black:  #0D0D0D;
+      --gray:   #1A1A1A;
+      --white:  #FFFFFF;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--black);
+      color: var(--white);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      background-image: repeating-linear-gradient(-45deg, transparent, transparent 20px, rgba(200,16,46,0.04) 20px, rgba(200,16,46,0.04) 40px);
+    }
+    #loadingBar {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--red-dk), var(--red), var(--red-lt));
+      animation: loadAnim 1.2s infinite;
+      z-index: 999;
+    }
+    @keyframes loadAnim { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+    .brand-header { text-align: center; margin-bottom: 32px; }
+    .brand-header .bucket-icon { font-size: 56px; line-height: 1; filter: drop-shadow(0 0 16px rgba(200,16,46,0.7)); }
+    .brand-header h1 { font-family: 'Bebas Neue', sans-serif; font-size: 48px; letter-spacing: 6px; color: var(--red); text-shadow: 0 0 20px rgba(200,16,46,0.5); line-height: 1; }
+    .brand-header p { font-size: 12px; letter-spacing: 4px; text-transform: uppercase; color: #888; margin-top: 4px; }
+    .card {
+      background: var(--gray);
+      border: 1px solid rgba(200,16,46,0.3);
+      border-radius: 4px;
+      width: 100%;
+      max-width: 560px;
+      padding: 36px 40px;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.6), 0 0 0 1px rgba(200,16,46,0.1);
+      position: relative;
+      overflow: hidden;
+    }
+    .card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, var(--red-dk), var(--red), var(--red-lt)); }
+    .card-title { font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: 3px; color: var(--red); margin-bottom: 24px; display: flex; align-items: center; gap: 10px; }
+    .card-title::after { content: ''; flex: 1; height: 1px; background: rgba(200,16,46,0.3); }
+    .field { margin-bottom: 20px; }
+    label { display: block; font-size: 11px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: #999; margin-bottom: 8px; }
+    input[type="text"], input[type="password"] {
+      width: 100%; background: var(--black); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 3px; color: var(--white); font-size: 15px; font-family: 'Inter', sans-serif;
+      padding: 12px 14px; outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    input[type="text"]:focus, input[type="password"]:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(200,16,46,0.15); }
+    input.uppercase { text-transform: uppercase; }
+    input::placeholder { color: #444; }
+    .hint { font-size: 11px; color: #555; margin-top: 5px; }
+    .btn-row { display: flex; gap: 12px; margin-top: 28px; }
+    .btn { flex: 1; padding: 14px; border: none; border-radius: 3px; font-family: 'Bebas Neue', sans-serif; font-size: 17px; letter-spacing: 3px; cursor: pointer; transition: all 0.15s; }
+    .btn:active { transform: scale(0.98); }
+    .btn-add { background: linear-gradient(135deg, var(--red), var(--red-dk)); color: var(--white); box-shadow: 0 4px 16px rgba(200,16,46,0.4); }
+    .btn-add:hover { background: linear-gradient(135deg, var(--red-lt), var(--red)); }
+    .btn-export { background: transparent; border: 1px solid rgba(200,16,46,0.5); color: var(--red); }
+    .btn-export:hover { background: rgba(200,16,46,0.08); border-color: var(--red); }
+    .table-section { margin-top: 20px; }
+    .table-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .table-title { font-family: 'Bebas Neue', sans-serif; font-size: 18px; letter-spacing: 3px; color: var(--red); }
+    .count-badge { background: rgba(200,16,46,0.15); border: 1px solid rgba(200,16,46,0.3); color: var(--red); font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 20px; letter-spacing: 1px; }
+    .table-wrap { overflow-x: auto; border-radius: 3px; border: 1px solid rgba(200,16,46,0.15); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead tr { background: rgba(200,16,46,0.18); }
+    thead th { padding: 12px 16px; text-align: left; font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--red); white-space: nowrap; }
+    tbody tr { border-top: 1px solid rgba(255,255,255,0.04); transition: background 0.15s; }
+    tbody tr:hover { background: rgba(200,16,46,0.06); }
+    tbody td { padding: 11px 16px; color: #ccc; white-space: nowrap; }
+    tbody td:first-child { color: #555; font-size: 12px; }
+    td.name-cell { color: var(--white); font-weight: 500; }
+    .empty-state { text-align: center; padding: 40px 20px; color: #444; font-size: 13px; }
+    .empty-state .icon { font-size: 32px; margin-bottom: 10px; opacity: 0.4; }
+    .btn-del { background: none; border: 1px solid rgba(255,255,255,0.08); color: #555; font-size: 11px; padding: 4px 9px; border-radius: 2px; cursor: pointer; transition: all 0.15s; }
+    .btn-del:hover { border-color: var(--red); color: var(--red); background: rgba(200,16,46,0.08); }
+    /* ID BOX */
+    .id-box { display:none; background: rgba(200,16,46,0.08); border: 1px solid rgba(200,16,46,0.3); border-radius: 3px; padding: 14px 16px; margin-top: 16px; }
+    .id-box p { font-size: 11px; color: #888; letter-spacing: 1px; margin-bottom: 8px; text-transform: uppercase; }
+    .id-row { display: flex; gap: 8px; align-items: center; }
+    .id-row code { flex: 1; background: var(--black); padding: 8px 12px; border-radius: 3px; font-size: 13px; color: var(--red); letter-spacing: 1px; overflow-x: auto; }
+    .btn-copy { background: var(--red); border: none; color: white; padding: 8px 14px; border-radius: 3px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    /* MODAL */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 100; align-items: center; justify-content: center; }
+    .modal-overlay.active { display: flex; }
+    .modal { background: var(--gray); border: 1px solid rgba(200,16,46,0.4); border-radius: 4px; padding: 40px 36px; width: 340px; text-align: center; box-shadow: 0 32px 80px rgba(0,0,0,0.7); position: relative; }
+    .modal::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, var(--red-dk), var(--red)); }
+    .modal .lock-icon { font-size: 40px; margin-bottom: 16px; }
+    .modal h2 { font-family: 'Bebas Neue', sans-serif; font-size: 24px; letter-spacing: 4px; color: var(--red); margin-bottom: 6px; }
+    .modal p { font-size: 12px; color: #666; letter-spacing: 1px; margin-bottom: 24px; }
+    .modal input { width: 100%; background: var(--black); border: 1px solid rgba(255,255,255,0.08); border-radius: 3px; color: var(--white); font-size: 22px; text-align: center; letter-spacing: 8px; padding: 12px; outline: none; font-family: 'Inter', sans-serif; margin-bottom: 16px; transition: border-color 0.2s; }
+    .modal input:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(200,16,46,0.2); }
+    .modal .btn-confirm { width: 100%; padding: 13px; background: linear-gradient(135deg, var(--red), var(--red-dk)); border: none; border-radius: 3px; color: white; font-family: 'Bebas Neue', sans-serif; font-size: 18px; letter-spacing: 3px; cursor: pointer; }
+    .modal .error-msg { font-size: 12px; color: var(--red); margin-top: 10px; min-height: 16px; letter-spacing: 1px; }
+    .modal .btn-cancel { margin-top: 12px; background: none; border: none; color: #555; font-size: 12px; cursor: pointer; letter-spacing: 1px; }
+    .modal .btn-cancel:hover { color: #999; }
+    .footer { margin-top: 32px; font-size: 11px; color: #333; letter-spacing: 2px; text-align: center; }
+    .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--red); color: white; padding: 12px 24px; border-radius: 3px; font-size: 13px; font-weight: 600; letter-spacing: 1px; box-shadow: 0 8px 24px rgba(0,0,0,0.5); transition: transform 0.3s ease; white-space: nowrap; z-index: 999; }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+<div id="loadingBar"></div>
+
+<!-- MODAL CLAVE -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="lock-icon">🔒</div>
+    <h2>Acceso Restringido</h2>
+    <p>INGRESE LA CLAVE PARA EXPORTAR</p>
+    <input type="password" id="pwdInput" maxlength="4" placeholder="••••" autocomplete="off"/>
+    <button class="btn-confirm" onclick="checkPassword()">INGRESAR</button>
+    <div class="error-msg" id="pwdError"></div>
+    <button class="btn-cancel" onclick="cancelModal()">Cancelar</button>
+  </div>
+</div>
+
+<!-- MARCA -->
+<div class="brand-header">
+  <div class="bucket-icon">🍗</div>
+  <h1>KFC</h1>
+  <p>Registro de Personal</p>
+</div>
+
+<!-- FORMULARIO -->
+<div class="card">
+  <div class="card-title">📋 Nuevo Registro</div>
+  <div class="field">
+    <label>Apellidos</label>
+    <input type="text" id="apellidos" class="uppercase" placeholder="RODRIGUEZ PÉREZ" autocomplete="off"/>
+    <div class="hint">Se convierte a mayúsculas automáticamente</div>
+  </div>
+  <div class="field">
+    <label>Nombres</label>
+    <input type="text" id="nombres" class="uppercase" placeholder="CARLOS ANDRÉS" autocomplete="off"/>
+  </div>
+  <div class="field">
+    <label>Número de Cédula</label>
+    <input type="text" id="cedula" placeholder="0000000000" maxlength="13" autocomplete="off" oninput="this.value=this.value.replace(/[^0-9\-]/g,'')"/>
+    <div class="hint">Solo números</div>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-add" onclick="addRecord()">AGREGAR</button>
+    <button class="btn btn-export" onclick="openModal()">EXPORTAR EXCEL</button>
+  </div>
+
+  <!-- ID BOX: aparece solo la primera vez -->
+  <div class="id-box" id="binIdBox">
+    <p>⚠️ Primera vez — copia este ID y compártelo con otros dispositivos:</p>
+    <div class="id-row">
+      <code id="binIdText"></code>
+      <button class="btn-copy" onclick="copyId()">Copiar</button>
+    </div>
+    <div class="hint" style="margin-top:8px;">Pégalo en el campo de abajo para sincronizar otros dispositivos</div>
+  </div>
+
+  <!-- CAMPO PARA INGRESAR ID MANUAL EN OTROS DISPOSITIVOS -->
+  <div class="field" style="margin-top:20px;">
+    <label>ID de sincronización (opcional)</label>
+    <div class="id-row">
+      <input type="text" id="syncId" placeholder="Pega aquí el ID de otro dispositivo" style="flex:1;"/>
+      <button class="btn-copy" onclick="aplicarSyncId()">Aplicar</button>
+    </div>
+  </div>
+</div>
+
+<!-- TABLA -->
+<div class="card table-section">
+  <div class="table-header">
+    <span class="table-title">📊 Registros</span>
+    <span class="count-badge" id="countBadge">0 registros</span>
+  </div>
+  <div class="table-wrap">
+    <table id="dataTable">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Apellidos</th>
+          <th>Nombres</th>
+          <th>Nombre Completo</th>
+          <th>Cédula</th>
+          <th>Fecha</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="tableBody">
+        <tr><td colspan="7"><div class="empty-state"><div class="icon">🍗</div><div>No hay registros aún</div></div></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="footer">KFC SISTEMA DE REGISTRO © 2024</div>
+<div class="toast" id="toast"></div>
+
+<script>
+  const CLAVE   = "1234";
+  const API_KEY = "$2a$10$npGBqLxYNO7iaO4Dl/8G0.BF6ZdZzuA24.8JSdOw4G761GxiGk7w2";
+  let records = [];
+  let BIN_ID  = null;
+
+  // ── INIT ──
+  async function init() {
+    showLoading(true);
+    try {
+      BIN_ID = localStorage.getItem('kfc_bin_id');
+
+      if (!BIN_ID) {
+        // Primera vez: crear bin
+        const res = await fetch('https://api.jsonbin.io/v3/b', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Master-Key': API_KEY,
+            'X-Bin-Name': 'kfc-registro',
+            'X-Bin-Private': 'false'
+          },
+          body: JSON.stringify({ records: [] })
+        });
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.message || 'Error creando base de datos');
+        }
+        const data = await res.json();
+        BIN_ID = data.metadata.id;
+        localStorage.setItem('kfc_bin_id', BIN_ID);
+        // Mostrar ID para compartir
+        document.getElementById('binIdBox').style.display = 'block';
+        document.getElementById('binIdText').textContent = BIN_ID;
+      }
+
+      await loadRecords();
+    } catch(e) {
+      console.error(e);
+      showToast('⚠️ Error: ' + e.message);
+    }
+    showLoading(false);
+  }
+
+  async function loadRecords() {
+    const res = await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}/latest`, {
+      headers: { 'X-Master-Key': API_KEY }
+    });
+    if (!res.ok) throw new Error('No se pudo cargar los datos');
+    const data = await res.json();
+    records = data.record.records || [];
+    renderTable();
+  }
+
+  async function saveRecords() {
+    const res = await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Master-Key': API_KEY },
+      body: JSON.stringify({ records })
+    });
+    if (!res.ok) throw new Error('Error al guardar');
+  }
+
+  function showLoading(on) {
+    document.getElementById('loadingBar').style.display = on ? 'block' : 'none';
+  }
+
+  // Copiar ID al portapapeles
+  function copyId() {
+    navigator.clipboard.writeText(BIN_ID).then(() => showToast('✅ ID copiado'));
+  }
+
+  // Aplicar ID de otro dispositivo
+  async function aplicarSyncId() {
+    const id = document.getElementById('syncId').value.trim();
+    if (!id) { showToast('⚠️ Ingresa el ID primero'); return; }
+    showLoading(true);
+    try {
+      const res = await fetch(`https://api.jsonbin.io/v3/b/${id}/latest`, {
+        headers: { 'X-Master-Key': API_KEY }
+      });
+      if (!res.ok) throw new Error('ID inválido o no encontrado');
+      const data = await res.json();
+      BIN_ID = id;
+      localStorage.setItem('kfc_bin_id', BIN_ID);
+      records = data.record.records || [];
+      renderTable();
+      document.getElementById('syncId').value = '';
+      showToast('✅ Sincronizado correctamente');
+    } catch(e) {
+      showToast('⚠️ ' + e.message);
+    }
+    showLoading(false);
+  }
+
+  // Auto-uppercase
+  document.querySelectorAll('.uppercase').forEach(el => {
+    el.addEventListener('input', () => { el.value = el.value.toUpperCase(); });
+  });
+
+  // Enter
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      if (document.getElementById('modalOverlay').classList.contains('active')) checkPassword();
+    }
+  });
+
+  async function addRecord() {
+    const apellidos = document.getElementById('apellidos').value.trim().toUpperCase();
+    const nombres   = document.getElementById('nombres').value.trim().toUpperCase();
+    const cedula    = document.getElementById('cedula').value.trim();
+
+    if (!apellidos) { showToast('⚠️ Ingrese los apellidos'); return; }
+    if (!nombres)   { showToast('⚠️ Ingrese los nombres'); return; }
+    if (!cedula)    { showToast('⚠️ Ingrese el número de cédula'); return; }
+    if (!/^\d[\d\-]{3,}$/.test(cedula)) { showToast('⚠️ Cédula inválida'); return; }
+    if (records.find(r => r.cedula === cedula)) { showToast('⚠️ Esa cédula ya fue registrada'); return; }
+
+    const nuevo = { apellidos, nombres, cedula, ts: new Date().toISOString() };
+    records.push(nuevo);
+    renderTable();
+    clearForm();
+    showToast('💾 Guardando...');
+    showLoading(true);
+    try {
+      await saveRecords();
+      showToast('✅ Registro guardado en la nube');
+    } catch(e) {
+      records.pop();
+      renderTable();
+      showToast('⚠️ Error al guardar');
+    }
+    showLoading(false);
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById('tableBody');
+    const n = records.length;
+    document.getElementById('countBadge').textContent = n + (n === 1 ? ' registro' : ' registros');
+    if (n === 0) {
+      tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><div class="icon">🍗</div><div>No hay registros aún</div></div></td></tr>`;
+      return;
+    }
+    tbody.innerHTML = records.map((r, i) => {
+      const fecha = new Date(r.ts).toLocaleDateString('es-EC', { day:'2-digit', month:'2-digit', year:'numeric' });
+      return `<tr>
+        <td>${i+1}</td>
+        <td class="name-cell">${r.apellidos}</td>
+        <td class="name-cell">${r.nombres}</td>
+        <td>${r.apellidos} ${r.nombres}</td>
+        <td>${r.cedula}</td>
+        <td>${fecha}</td>
+        <td><button class="btn-del" onclick="deleteRecord(${i})">✕</button></td>
+      </tr>`;
+    }).join('');
+  }
+
+  async function deleteRecord(i) {
+    records.splice(i, 1);
+    renderTable();
+    showLoading(true);
+    try {
+      await saveRecords();
+      showToast('🗑️ Registro eliminado');
+    } catch(e) {
+      showToast('⚠️ Error al eliminar');
+    }
+    showLoading(false);
+  }
+
+  function clearForm() {
+    ['apellidos','nombres','cedula'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('apellidos').focus();
+  }
+
+  // MODAL
+  function openModal() {
+    if (records.length === 0) { showToast('⚠️ No hay registros para exportar'); return; }
+    document.getElementById('pwdInput').value = '';
+    document.getElementById('pwdError').textContent = '';
+    document.getElementById('modalOverlay').classList.add('active');
+    setTimeout(() => document.getElementById('pwdInput').focus(), 100);
+  }
+  function cancelModal() { document.getElementById('modalOverlay').classList.remove('active'); }
+  function checkPassword() {
+    const val = document.getElementById('pwdInput').value;
+    if (val === CLAVE) {
+      document.getElementById('modalOverlay').classList.remove('active');
+      exportToExcel();
+    } else {
+      document.getElementById('pwdError').textContent = '❌ Clave incorrecta';
+      document.getElementById('pwdInput').value = '';
+      document.getElementById('pwdInput').focus();
+    }
+  }
+
+  // EXCEL
+  function exportToExcel() {
+    const wb = XLSX.utils.book_new();
+    const header = ['N°','APELLIDOS','NOMBRES','NOMBRE COMPLETO','CÉDULA','FECHA REGISTRO'];
+    const rows = records.map((r,i) => [
+      i+1, r.apellidos, r.nombres,
+      r.apellidos+' '+r.nombres,
+      r.cedula,
+      new Date(r.ts).toLocaleDateString('es-EC',{day:'2-digit',month:'2-digit',year:'numeric'})
+    ]);
+    const ws = XLSX.utils.aoa_to_sheet([header,...rows]);
+    ws['!cols'] = [{wch:5},{wch:22},{wch:22},{wch:38},{wch:15},{wch:16}];
+    const range = XLSX.utils.decode_range(ws['!ref']);
+    for (let C = range.s.c; C <= range.e.c; C++) {
+      const cell = ws[XLSX.utils.encode_cell({r:0,c:C})];
+      if (cell) cell.s = { fill:{fgColor:{rgb:"C8102E"}}, font:{bold:true,color:{rgb:"FFFFFF"},sz:11}, alignment:{horizontal:"center"}, border:{top:{style:"thin",color:{rgb:"8B0000"}},bottom:{style:"thin",color:{rgb:"8B0000"}},left:{style:"thin",color:{rgb:"8B0000"}},right:{style:"thin",color:{rgb:"8B0000"}}} };
+    }
+    for (let R = 1; R <= rows.length; R++) {
+      for (let C = 0; C <= 5; C++) {
+        const cell = ws[XLSX.utils.encode_cell({r:R,c:C})];
+        if (cell) { const even = R%2===0; cell.s = { fill:{fgColor:{rgb:even?"1A1A1A":"0D0D0D"}}, font:{color:{rgb:even?"CCCCCC":"FFFFFF"},sz:10}, alignment:{horizontal:C===0?"center":"left"}, border:{top:{style:"thin",color:{rgb:"2A2A2A"}},bottom:{style:"thin",color:{rgb:"2A2A2A"}},left:{style:"thin",color:{rgb:"2A2A2A"}},right:{style:"thin",color:{rgb:"2A2A2A"}}} }; }
+      }
+    }
+    ws['!rows'] = [{hpt:24},...rows.map(()=>({hpt:20}))];
+    XLSX.utils.book_append_sheet(wb, ws, 'Personal KFC');
+    XLSX.writeFile(wb, `KFC_Registro_Personal_${new Date().toISOString().slice(0,10)}.xlsx`);
+    showToast('📥 Excel descargado');
+  }
+
+  // TOAST
+  let toastTimer;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=>t.classList.remove('show'), 3200);
+  }
+
+  init();
+</script>
+</body>
+</html>
